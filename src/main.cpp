@@ -58,7 +58,8 @@ int main()
     LoadMeshObj(&meshes[2], "./assets/meshes/head.obj");
     LoadMeshObj(&meshes[3], "./assets/meshes/ct4.obj");
 
-    Shader shader = LoadShader("./assets/shaders/a3_mesh.vert", "./assets/shaders/a3_mesh.frag");
+    //Shader shader = LoadShader("./assets/shaders/a3_mesh.vert", "./assets/shaders/a3_mesh.frag");
+    Shader shader = LoadShader("./assets/shaders/a3_mesh.vert", "./assets/shaders/a4_textures.frag");
     Texture test_texture = LoadTexture("./assets/textures/test.png");
     Texture head_texture = LoadTexture("./assets/textures/head.png");
     Texture car_texture_red = LoadTexture("./assets/textures/ct4_red.png");
@@ -85,20 +86,21 @@ int main()
 
         SendMatrix(world, "u_world");
         SendMatrix(mvp, "u_mvp");
-
-        SendInt(app.attribute_color, "u_style");
-        SendInt(app.color_space, "u_color_space");
+        SendFloat(sinf(glfwGetTime()) * 0.5f + 0.5f, "u_interpolation");
         
-        int texture_unit = 15;
-        SendInt(texture_unit, "u_sampler");
+        int texture_unit_a = 3;
+        int texture_unit_b = 4;
+        SendInt(texture_unit_a, "u_texture_a");
+        SendInt(texture_unit_b, "u_texture_b");
 
-        Texture& tex = car_texture_red;
-        BindTexture(tex, texture_unit);
+        BindTexture(car_texture_red, texture_unit_a);
+        BindTexture(car_texture_orange, texture_unit_b);
 
         Mesh& mesh = meshes[app.object_index];
         glBindVertexArray(mesh.vao);
         glDrawArrays(GL_TRIANGLES, 0, mesh.index_count);
-        UnbindTexture(tex, texture_unit);
+        UnbindTexture(car_texture_red, texture_unit_a);
+        UnbindTexture(car_texture_orange, texture_unit_b);
         UnbindShader(shader);
 
         glfwSwapBuffers(app.window);
