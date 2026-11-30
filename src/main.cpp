@@ -23,6 +23,15 @@ enum ShaderVertexAttribute : int
     ATTRIBUTE_TCOORDS
 };
 
+enum ObjectType
+{
+    OBJ_PLANE,
+    OBJ_SPHERE,
+    OBJ_HEAD,
+    OBJ_CAR,
+    OBJ_TYPE_COUNT
+};
+
 struct App
 {
     GLFWwindow* window;
@@ -37,19 +46,23 @@ int main()
 {
     App app{};
     app.attribute_color = ATTRIBUTE_TCOORDS + 1;
+    app.object_index = OBJ_TYPE_COUNT - 1;
     Init(&app);
 
     int width, height;
     glfwGetWindowSize(app.window, &width, &height);
 
-    Mesh meshes[3];
+    Mesh meshes[OBJ_TYPE_COUNT];
     LoadMeshPlane(&meshes[0]);
     LoadMeshSphere(&meshes[1]);
     LoadMeshObj(&meshes[2], "./assets/meshes/head.obj");
+    LoadMeshObj(&meshes[3], "./assets/meshes/ct4.obj");
 
     Shader shader = LoadShader("./assets/shaders/a3_mesh.vert", "./assets/shaders/a3_mesh.frag");
     Texture test_texture = LoadTexture("./assets/textures/test.png");
     Texture head_texture = LoadTexture("./assets/textures/head.png");
+    Texture car_texture_red = LoadTexture("./assets/textures/ct4_red.png");
+    Texture car_texture_orange = LoadTexture("./assets/textures/ct4_orange.png");
 
     glEnable(GL_DEPTH_TEST);
     while (!glfwWindowShouldClose(app.window))
@@ -63,7 +76,7 @@ int main()
         Matrix translation = MatrixTranslate(0.0f, 0.0f, 5.0f + (sinf(glfwGetTime()) * 3.0f) * animate_z);;
         Matrix rotation = MatrixRotateY(glfwGetTime() * 00.0f * DEG2RAD);
         Matrix world = rotation * translation;
-        Matrix view = MatrixLookAt({ 0.0f, 0.0f, 10.0f }, { 0.0f, 0.0f, 0.0f }, Vector3UnitY);
+        Matrix view = MatrixLookAt({ 15.0f, 15.0f, 20.0f }, { 0.0f, 0.0f, 0.0f }, Vector3UnitY);
         //Matrix proj = MatrixOrtho(-10.0, 10.0, -10.0, 10.0, 0.1, 10.0);                   // 2D projection (objects appear the same size regardless of distance from the camera)
         Matrix proj = MatrixPerspective(PI * 0.5f, (width / (float)height), 0.1, 100.0);    // 3D projection (objects closer to the camera appear bigger)
         Matrix mvp = world * view * proj;
@@ -79,19 +92,20 @@ int main()
         int texture_unit = 15;
         SendInt(texture_unit, "u_sampler");
 
-        Texture& tex = head_texture;
+        Texture& tex = car_texture_red;
         BindTexture(tex, texture_unit);
-        glBindVertexArray(meshes[app.object_index].vao);
-        glDrawArrays(GL_TRIANGLES, 0, meshes[app.object_index].index_count);
-        UnbindTexture(tex, texture_unit);
 
+        Mesh& mesh = meshes[app.object_index];
+        glBindVertexArray(mesh.vao);
+        glDrawArrays(GL_TRIANGLES, 0, mesh.index_count);
+        UnbindTexture(tex, texture_unit);
         UnbindShader(shader);
 
         glfwSwapBuffers(app.window);
         glfwPollEvents();
     }
 
-    for (int i = 0; i < 3; i++)
+    for (int i = 0; i < OBJ_TYPE_COUNT; i++)
         UnloadMesh(&meshes[i]);
 
     UnloadTexture(&head_texture);
@@ -113,7 +127,7 @@ void KeyCallback(GLFWwindow* window, int key, int scancode, int action, int mods
 
     if (key == GLFW_KEY_TAB && action == GLFW_PRESS)
     {
-        ++app->object_index %= 3;
+        ++app->object_index %= OBJ_TYPE_COUNT;
     }
 
     if (key == GLFW_KEY_C && action == GLFW_PRESS)
