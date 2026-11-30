@@ -232,9 +232,7 @@ int main()
     LoadMeshSphere(&meshes[1]);
     LoadMeshObj(&meshes[2], "./assets/meshes/head.obj");
 
-    GLuint vs_shader = LoadShader(GL_VERTEX_SHADER, "./assets/shaders/a3_mesh.vert");
-    GLuint fs_shader = LoadShader(GL_FRAGMENT_SHADER, "./assets/shaders/a3_mesh.frag");
-    GLuint shader_program = LoadProgram(vs_shader, fs_shader);
+    Shader shader = LoadShader("./assets/shaders/a3_mesh.vert", "./assets/shaders/a3_mesh.frag");
 
     Image test_image = GenImageTest();
     stbi_write_png("./assets/textures/test.png", test_image.width, test_image.height, 4, test_image.pixels.data(), 0);
@@ -282,29 +280,26 @@ int main()
         Matrix proj = MatrixPerspective(PI * 0.5f, (width / (float)height), 0.1, 100.0);    // 3D projection (objects closer to the camera appear bigger)
         Matrix mvp = world * view * proj;
 
-        glUseProgram(shader_program);
-        GLint loc_world = glGetUniformLocation(shader_program, "u_world");
-        GLint loc_mvp = glGetUniformLocation(shader_program, "u_mvp");
-        GLint loc_style = glGetUniformLocation(shader_program, "u_style");
-        GLint loc_color_space = glGetUniformLocation(shader_program, "u_color_space");
-        GLint loc_sampler = glGetUniformLocation(shader_program, "u_sampler");
+        BindShader(shader);
 
-        glUniformMatrix4fv(loc_world, 1, GL_FALSE, MatrixToFloat(world));
-        glUniformMatrix4fv(loc_mvp, 1, GL_FALSE, MatrixToFloat(mvp));
-        glUniform1i(loc_style, app.attribute_color);
-        glUniform1i(loc_color_space, app.color_space);
+        SendMatrix(world, "u_world");
+        SendMatrix(mvp, "u_mvp");
 
+        SendInt(app.attribute_color, "u_style");
+        SendInt(app.color_space, "u_color_space");
+        
         int texture_unit = 15;
-        glUniform1i(loc_sampler, texture_unit);
+        SendInt(texture_unit, "u_sampler");
 
         const Mesh& mesh = meshes[app.object_index];
         glBindVertexArray(mesh.vao);
 
         glActiveTexture(GL_TEXTURE0 + texture_unit);    // 0 + 15 == 15
-        glBindTexture(GL_TEXTURE_2D, test_texture);     // texture is bound to currently active texture unit (15)
+        glBindTexture(GL_TEXTURE_2D, head_texture);     // texture is bound to currently active texture unit (15)
         glDrawArrays(GL_TRIANGLES, 0, mesh.index_count);
         glActiveTexture(GL_TEXTURE0);                   // 0 is the default active texture unit (reset to default the same way we unbind buffers and textures)
         glBindTexture(GL_TEXTURE_2D, GL_NONE);
+        UnbindShader(shader);
 
         glfwSwapBuffers(app.window);
         glfwPollEvents();
