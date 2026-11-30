@@ -1,14 +1,7 @@
-#define _CRT_SECURE_NO_WARNINGS
-
+//#define _CRT_SECURE_NO_WARNINGS
 #define GLFW_INCLUDE_NONE
 #include <GLFW/glfw3.h>
 #include <glad/glad.h>
-
-#define FAST_OBJ_IMPLEMENTATION
-#include "fast_obj.h"
-
-#define PAR_SHAPES_IMPLEMENTATION
-#include "par_shapes.h"
 
 #define STB_IMAGE_IMPLEMENTATION
 #include "stb_image.h"
@@ -22,6 +15,7 @@
 #include <iostream>
 #include <vector>
 #include "Shader.h"
+#include "Mesh.h"
 
 void APIENTRY DebugCallback(GLenum source, GLenum type, unsigned int id, GLenum severity, GLsizei length, const char* message, const void* userParam);
 void KeyCallback(GLFWwindow* window, int key, int scancode, int action, int mods);
@@ -40,145 +34,6 @@ struct App
     int attribute_color;
     int color_space;
 };
-
-struct Mesh
-{
-    std::vector<Vector3> positions;
-    std::vector<Vector3> normals;
-    std::vector<Vector2> tcoords;
-    int index_count;
-
-    GLuint vao;
-    GLuint vbo_positions;
-    GLuint vbo_normals;
-    GLuint vbo_tcoords;
-};
-
-void LoadMeshGpu(Mesh* mesh);
-void LoadMeshPar(Mesh* mesh, par_shapes_mesh* par);
-
-void LoadMeshObj(Mesh* mesh, const char* path)
-{
-    fastObjMesh* obj_mesh;
-    obj_mesh = fast_obj_read(path);
-    
-    mesh->index_count = obj_mesh->index_count;
-    mesh->positions.resize(mesh->index_count);
-    mesh->normals.resize(mesh->index_count);
-    mesh->tcoords.resize(mesh->index_count);
-
-    for (fastObjUInt i = 0; i < mesh->index_count; i++)
-    {
-        Vector3* obj_positions_buffer = (Vector3*)obj_mesh->positions;
-        Vector3* obj_normals_buffer = (Vector3*)obj_mesh->normals;
-        Vector2* obj_tcoords_buffer = (Vector2*)obj_mesh->texcoords;
-
-        fastObjUInt obj_position_index = obj_mesh->indices[i].p;
-        fastObjUInt obj_normal_index = obj_mesh->indices[i].n;
-        fastObjUInt obj_tcoord_index = obj_mesh->indices[i].t;
-
-        mesh->positions[i] = obj_positions_buffer[obj_position_index];
-        mesh->normals[i] = obj_normals_buffer[obj_normal_index];
-        mesh->tcoords[i] = obj_tcoords_buffer[obj_tcoord_index];
-    }
-
-    LoadMeshGpu(mesh);
-    fast_obj_destroy(obj_mesh);
-}
-
-void LoadMeshPlane(Mesh* mesh)
-{
-    par_shapes_mesh* par = par_shapes_create_plane(1, 1);
-    par_shapes_translate(par, -0.5f, -0.5f, 0.0f);
-
-    LoadMeshPar(mesh, par);
-    LoadMeshGpu(mesh);
-
-    par_shapes_free_mesh(par);
-}
-
-void LoadMeshSphere(Mesh* mesh)
-{
-    par_shapes_mesh* par = par_shapes_create_parametric_sphere(8, 8);
-
-    LoadMeshPar(mesh, par);
-    LoadMeshGpu(mesh);
-
-    par_shapes_free_mesh(par);
-}
-
-void LoadMeshPar(Mesh* mesh, par_shapes_mesh* par)
-{
-    mesh->index_count = par->ntriangles * 3;
-    mesh->positions.resize(mesh->index_count);
-    mesh->normals.resize(mesh->index_count);
-    mesh->tcoords.resize(mesh->index_count);
-
-    Vector3* positions = (Vector3*)par->points;
-    Vector3* normals = (Vector3*)par->normals;
-    Vector2* tcoords = (Vector2*)par->tcoords;
-    for (int i = 0; i < mesh->index_count; i++)
-    {
-        uint16_t index = par->triangles[i];
-        Vector3 position = positions[index];
-        Vector3 normal = normals[index];
-        Vector2 tcoord = tcoords[index];
-
-        mesh->positions[i] = position;
-        mesh->normals[i] = normal;
-        mesh->tcoords[i] = tcoord;
-    }
-}
-
-void LoadMeshGpu(Mesh* mesh)
-{
-    glGenVertexArrays(1, &mesh->vao);
-    glGenBuffers(1, &mesh->vbo_positions);
-    glGenBuffers(1, &mesh->vbo_normals);
-    glGenBuffers(1, &mesh->vbo_tcoords);
-
-    glBindVertexArray(mesh->vao);
-
-    // Note: positions, normals, and tcoords should be identical in size if loaded correctly!
-    // Future improvement: optimize with index buffer (glElementArrayBuffer), but probably not cause that's more work 
-    // TODO -- Change to assert after A3 late submission expires
-
-    assert(!mesh->positions.empty());
-    glBindBuffer(GL_ARRAY_BUFFER, mesh->vbo_positions);
-    glVertexAttribPointer(ATTRIBUTE_POSITIONS, 3, GL_FLOAT, GL_FALSE, 0, nullptr);
-    glBufferData(GL_ARRAY_BUFFER, mesh->positions.size() * sizeof(Vector3), mesh->positions.data(), GL_STATIC_DRAW);
-    glEnableVertexAttribArray(0);
-
-    if (!mesh->normals.empty())
-    {
-        glBindBuffer(GL_ARRAY_BUFFER, mesh->vbo_normals);
-        glVertexAttribPointer(ATTRIBUTE_NORMALS, 3, GL_FLOAT, GL_FALSE, 0, nullptr);
-        glBufferData(GL_ARRAY_BUFFER, mesh->normals.size() * sizeof(Vector3), mesh->normals.data(), GL_STATIC_DRAW);
-        glEnableVertexAttribArray(1);
-    }
-    else
-        printf("Warning: Uploading a mesh without normals to the GPU!\n");
-    
-    if (!mesh->tcoords.empty())
-    {
-        glBindBuffer(GL_ARRAY_BUFFER, mesh->vbo_tcoords);
-        glVertexAttribPointer(ATTRIBUTE_TCOORDS, 2, GL_FLOAT, GL_FALSE, 0, nullptr);
-        glBufferData(GL_ARRAY_BUFFER, mesh->tcoords.size() * sizeof(Vector2), mesh->tcoords.data(), GL_STATIC_DRAW);
-        glEnableVertexAttribArray(2);
-    }
-    else
-        printf("Warning: Uploading a mesh without tcoords to the GPU!\n");
-    
-    glBindVertexArray(GL_NONE);
-}
-
-void UnloadMeshGpu(Mesh* mesh)
-{
-    glDeleteBuffers(1, &mesh->vbo_positions);
-    glDeleteBuffers(1, &mesh->vbo_normals);
-    glDeleteBuffers(1, &mesh->vbo_tcoords);
-    glDeleteVertexArrays(1, &mesh->vao);
-}
 
 struct Color
 {
