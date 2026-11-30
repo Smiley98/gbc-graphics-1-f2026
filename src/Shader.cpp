@@ -23,7 +23,7 @@ Shader LoadShader(const char* path_vs, const char* path_fs)
     return shader;
 }
 
-void UnloadShader()
+void UnloadShader(Shader* shader)
 {
 }
 

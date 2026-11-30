@@ -8,7 +8,7 @@ struct Shader
 };
 
 Shader LoadShader(const char* path_vs, const char* path_fs);
-void UnloadShader();
+void UnloadShader(Shader* shader);
 
 void BindShader(Shader shader);
 void UnbindShader(Shader shader);

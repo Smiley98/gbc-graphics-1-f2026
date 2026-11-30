@@ -3,17 +3,13 @@
 #include <GLFW/glfw3.h>
 #include <glad/glad.h>
 
-#define STB_IMAGE_IMPLEMENTATION
-#include "stb_image.h"
-
-#define STB_IMAGE_WRITE_IMPLEMENTATION
-#include "stb_image_write.h"
-
 #include <raymath.h>
 
 #include <cassert>
 #include <iostream>
 #include <vector>
+
+#include "Texture.h"
 #include "Shader.h"
 #include "Mesh.h"
 
@@ -35,42 +31,6 @@ struct App
     int color_space;
 };
 
-struct Color
-{
-    unsigned char r;
-    unsigned char g;
-    unsigned char b;
-    unsigned char a;
-};
-
-struct Image
-{
-    std::vector<Color> pixels;
-    int width;
-    int height;
-};
-
-Image GenImageTest()
-{
-    Image img{};
-    img.width = 512;
-    img.height = 512;
-
-    img.pixels.resize(img.width * img.height);
-    for (int x = 0; x < img.width; x++)
-    {
-        for (int y = 0; y < img.height; y++)
-        {
-            Color red = { 255, 0, 0, 255 };
-            Color blue = { 0, 0, 255, 255 };
-            Color color = y >= img.height / 2 ? red : blue;
-            img.pixels[y * img.width + x] = color;
-        }
-    }
-
-    return img;
-}
-
 void Init(App* app);
 
 int main()
@@ -88,35 +48,8 @@ int main()
     LoadMeshObj(&meshes[2], "./assets/meshes/head.obj");
 
     Shader shader = LoadShader("./assets/shaders/a3_mesh.vert", "./assets/shaders/a3_mesh.frag");
-
-    Image test_image = GenImageTest();
-    stbi_write_png("./assets/textures/test.png", test_image.width, test_image.height, 4, test_image.pixels.data(), 0);
-    stbi__vertical_flip(test_image.pixels.data(), test_image.width, test_image.height, sizeof(Color));
-    // ^ hack to flip our generated image ([0, 0] in image memory is top-left, but [0, 0] in OpenGL texture-space is bottom-left)
-
-    stbi_set_flip_vertically_on_load(1);
-    int head_image_width, head_image_height, head_image_channels;
-    stbi_uc* head_image_memory = stbi_load("./assets/textures/head.png", &head_image_width, &head_image_height, &head_image_channels, 4);
-
-    GLuint test_texture;
-    glGenTextures(1, &test_texture);
-    glBindTexture(GL_TEXTURE_2D, test_texture);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
-    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, test_image.width, test_image.height, 0, GL_RGBA, GL_UNSIGNED_BYTE, test_image.pixels.data());
-    glBindTexture(GL_TEXTURE_2D, GL_NONE);
-
-    GLuint head_texture;
-    glGenTextures(1, &head_texture);
-    glBindTexture(GL_TEXTURE_2D, head_texture);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
-    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, head_image_width, head_image_height, 0, GL_RGBA, GL_UNSIGNED_BYTE, head_image_memory);
-    glBindTexture(GL_TEXTURE_2D, GL_NONE);
+    Texture test_texture = LoadTexture("./assets/textures/test.png");
+    Texture head_texture = LoadTexture("./assets/textures/head.png");
 
     glEnable(GL_DEPTH_TEST);
     while (!glfwWindowShouldClose(app.window))
@@ -146,22 +79,25 @@ int main()
         int texture_unit = 15;
         SendInt(texture_unit, "u_sampler");
 
-        const Mesh& mesh = meshes[app.object_index];
-        glBindVertexArray(mesh.vao);
+        Texture& tex = head_texture;
+        BindTexture(tex, texture_unit);
+        glBindVertexArray(meshes[app.object_index].vao);
+        glDrawArrays(GL_TRIANGLES, 0, meshes[app.object_index].index_count);
+        UnbindTexture(tex, texture_unit);
 
-        glActiveTexture(GL_TEXTURE0 + texture_unit);    // 0 + 15 == 15
-        glBindTexture(GL_TEXTURE_2D, head_texture);     // texture is bound to currently active texture unit (15)
-        glDrawArrays(GL_TRIANGLES, 0, mesh.index_count);
-        glActiveTexture(GL_TEXTURE0);                   // 0 is the default active texture unit (reset to default the same way we unbind buffers and textures)
-        glBindTexture(GL_TEXTURE_2D, GL_NONE);
         UnbindShader(shader);
 
         glfwSwapBuffers(app.window);
         glfwPollEvents();
     }
 
-    // TODO (optional): make image loading function that frees memory after uploading to the GPU
-    stbi_image_free(head_image_memory);
+    for (int i = 0; i < 3; i++)
+        UnloadMesh(&meshes[i]);
+
+    UnloadTexture(&head_texture);
+    UnloadTexture(&test_texture);
+    UnloadShader(&shader);
+
     glfwTerminate();
     return 0;
 }
