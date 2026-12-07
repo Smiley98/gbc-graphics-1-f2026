@@ -35,17 +35,29 @@ vec3 phong(vec3 position, vec3 N, vec3 camera_position, vec3 light_position,
 
 void main()
 {
-    vec3 light_position = vec3(0.0, 10.0, 5.0);
-    vec3 light_color = vec3(1.0, 1.0, 1.0);
-    float ambient_intensity = 0.25;
-    float diffuse_intensity = 1.0;
-    float specular_intensity = 1.0;
-    float specular_power = 32.0;
+    vec3 light1_position = vec3(4.0, 10.0, 4.0);
+    vec3 light1_color = vec3(0.0, 0.0, 1.0);
+    float light1_ambient_intensity = 0.25;
+    float light1_diffuse_intensity = 1.0;
+    float light1_specular_intensity = 1.0;
+    float light1_specular_power = 32.0;
+
+    vec3 light2_position = vec3(0.0, 10.0, 7.0);
+    vec3 light2_color = vec3(1.0, 0.0, 0.0);
+    float light2_ambient_intensity = 0.25;
+    float light2_diffuse_intensity = 1.0;
+    float light2_specular_intensity = 1.0;
+    float light2_specular_power = 32.0;
 
     vec3 N = normalize(normal);
 
-    vec3 lighting = phong(position, N, u_camera_position, light_position,
-        light_color, ambient_intensity, diffuse_intensity, specular_intensity, specular_power);
+    vec3 light1 = phong(position, N, u_camera_position, light1_position,
+        light1_color, light1_ambient_intensity, light1_diffuse_intensity, light1_specular_intensity, light1_specular_power);
+
+    vec3 light2 = phong(position, N, u_camera_position, light2_position,
+        light2_color, light2_ambient_intensity, light2_diffuse_intensity, light2_specular_intensity, light2_specular_power);
+
+    vec3 lighting = light1 + light2;
 
     vec3 object_color = texture(u_texture_albedo, tcoord).xyz;
     vec3 color = object_color * lighting;
