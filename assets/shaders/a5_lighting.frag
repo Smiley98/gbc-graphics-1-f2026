@@ -11,6 +11,8 @@ in vec2 tcoord;
 // Indicates the base colour of the object
 uniform sampler2D u_texture_albedo;
 
+uniform vec3 u_camera_position;
+
 out vec4 frag_colour;
 
 void main()
@@ -23,15 +25,19 @@ void main()
     vec3 light_position = vec3(0.0, 10.0, 5.0);
     vec3 N = normalize(normal);
     vec3 L = normalize(light_position - position);
+    vec3 V = normalize(u_camera_position - position);
+    vec3 R = reflect(-L, N);
 
     vec3 light_color = vec3(1.0, 1.0, 1.0);
     vec3 lighting = vec3(0.0, 0.0, 0.0);
 
     vec3 ambient = light_color * ambient_intensity;
     vec3 diffuse = light_color * max(dot(N, L), 0.0) * diffuse_intensity;
+    vec3 specular = light_color * pow(max(dot(V, R), 0.0), specular_power) * specular_intensity;
 
     lighting += ambient;
     lighting += diffuse;
+    lighting += specular;
 
     vec3 object_color = texture(u_texture_albedo, tcoord).xyz;
     vec3 color = object_color * lighting;

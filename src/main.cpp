@@ -63,6 +63,7 @@ int main()
     Texture head_texture = LoadTexture("./assets/textures/head.png");
     Texture car_texture_red = LoadTexture("./assets/textures/ct4_red.png");
     Texture car_texture_orange = LoadTexture("./assets/textures/ct4_orange.png");
+    Vector3 camera_position = { 15.0f, 15.0f, 20.0f };
 
     glEnable(GL_DEPTH_TEST);
     while (!glfwWindowShouldClose(app.window))
@@ -76,7 +77,7 @@ int main()
         Matrix translation = MatrixTranslate(0.0f, 0.0f, 5.0f + (sinf(glfwGetTime()) * 3.0f) * animate_z);
         Matrix rotation = MatrixRotateY(glfwGetTime() * 00.0f * DEG2RAD);
         Matrix world = rotation * translation;
-        Matrix view = MatrixLookAt({ 15.0f, 15.0f, 20.0f }, { 0.0f, 0.0f, 0.0f }, Vector3UnitY);
+        Matrix view = MatrixLookAt(camera_position, { 0.0f, 0.0f, 0.0f }, Vector3UnitY);
         //Matrix proj = MatrixOrtho(-10.0, 10.0, -10.0, 10.0, 0.1, 10.0);                   // 2D projection (objects appear the same size regardless of distance from the camera)
         Matrix proj = MatrixPerspective(PI * 0.5f, (width / (float)height), 0.1, 100.0);    // 3D projection (objects closer to the camera appear bigger)
         Matrix mvp = world * view * proj;
@@ -85,6 +86,7 @@ int main()
 
         SendMatrix(world, "u_world");
         SendMatrix(mvp, "u_mvp");
+        SendVector3(camera_position, "u_camera_position");
         
         const int texture_unit = 0;
         SendInt(texture_unit, "u_texture_albedo");
