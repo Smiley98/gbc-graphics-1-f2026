@@ -15,11 +15,26 @@ out vec4 frag_colour;
 
 void main()
 {
-    vec3 light_color = vec3(0.0, 0.0, 0.0);
+    float ambient_intensity = 0.25;
+    float diffuse_intensity = 1.0;
+    float specular_intensity = 1.0;
+    float specular_power = 32.0;
+
+    vec3 light_position = vec3(0.0, 10.0, 5.0);
+    vec3 N = normalize(normal);
+    vec3 L = normalize(light_position - position);
+
+    vec3 light_color = vec3(1.0, 1.0, 1.0);
+    vec3 lighting = vec3(0.0, 0.0, 0.0);
+
+    vec3 ambient = light_color * ambient_intensity;
+    vec3 diffuse = light_color * max(dot(N, L), 0.0) * diffuse_intensity;
+
+    lighting += ambient;
+    lighting += diffuse;
 
     vec3 object_color = texture(u_texture_albedo, tcoord).xyz;
-
-    vec3 color = object_color + light_color;
+    vec3 color = object_color * lighting;
 
     frag_colour = vec4(color, 1.0);
 }

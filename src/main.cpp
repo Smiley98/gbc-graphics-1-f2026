@@ -73,7 +73,7 @@ int main()
 
         static float animate_z = 0.0f;
 
-        Matrix translation = MatrixTranslate(0.0f, 0.0f, 5.0f + (sinf(glfwGetTime()) * 3.0f) * animate_z);;
+        Matrix translation = MatrixTranslate(0.0f, 0.0f, 5.0f + (sinf(glfwGetTime()) * 3.0f) * animate_z);
         Matrix rotation = MatrixRotateY(glfwGetTime() * 00.0f * DEG2RAD);
         Matrix world = rotation * translation;
         Matrix view = MatrixLookAt({ 15.0f, 15.0f, 20.0f }, { 0.0f, 0.0f, 0.0f }, Vector3UnitY);
